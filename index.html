@@ -15,10 +15,21 @@
   header h1 { font-size: 18px; margin: 0; }
   header span { color: var(--muted); font-size: 13px; }
   main { display: grid; grid-template-columns: 380px 1fr; min-height: calc(100vh - 52px); }
-  aside { border-right: 1px solid var(--line); padding: 16px; overflow-y: auto; max-height: calc(100vh - 52px); position: sticky; top: 0; }
+  aside { border-right: 1px solid var(--line); overflow-y: auto; max-height: calc(100vh - 52px); position: sticky; top: 0; }
   section.out { padding: 16px 20px; }
-  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 20px 0 8px; }
-  h2:first-child { margin-top: 0; }
+  details.sec { border-bottom: 1px solid var(--line); }
+  details.sec > summary { list-style: none; cursor: pointer; user-select: none; display: flex; align-items: baseline; gap: 10px; padding: 13px 16px;
+    font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--text); font-weight: 600; }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+  details.sec[open] > summary::before { transform: rotate(90deg); }
+  details.sec > summary:hover { background: var(--panel); }
+  details.sec .sum { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--muted); font-size: 12px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px; }
+  details.sec > :not(summary) { margin-left: 16px; margin-right: 16px; }
+  details.sec[open] { padding-bottom: 14px; }
+  .row .sp { flex: 1; }
+  [hidden] { display: none !important; }
   textarea, input, select, button { font: inherit; color: inherit; }
   textarea, input[type=text], input[type=number], select {
     width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
@@ -35,7 +46,7 @@
   label { display: block; font-size: 12px; color: var(--muted); }
   label > input, label > select { margin-top: 3px; color: var(--text); }
   .hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
-  .apps { list-style: none; margin: 0; padding: 0; }
+  .apps { list-style: none; margin: 0 0 8px; padding: 0; }
   .apps li { display: grid; grid-template-columns: 72px 1fr auto; gap: 8px; align-items: center; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; }
   .apps li.dragover { border-color: var(--accent); }
   .apps .thumb { width: 72px; height: 34px; background: #000 center/cover no-repeat; border-radius: 3px; }
@@ -83,88 +94,104 @@
 </header>
 <main>
 <aside>
-  <h2>Apps</h2>
-  <div class="search">
-    <input type="text" id="search" placeholder="Search Steam… (Enter adds the top hit)" autocomplete="off">
-    <div class="results" id="results"></div>
-  </div>
-  <textarea id="appInput" placeholder="One per line: app IDs or store URLs&#10;620&#10;https://store.steampowered.com/app/400/Portal/"></textarea>
-  <div class="row" style="margin-top:8px">
-    <button class="primary" id="loadBtn">Load apps</button>
-    <button id="addBlankBtn" title="Add a slot you fill with your own image">+ Custom image</button>
-  </div>
-  <ul class="apps" id="appList"></ul>
-  <p class="hint">Drag rows to reorder. ↑H / ↑V upload your own horizontal / vertical art for an app (or drop an image file on its row).</p>
+  <details class="sec" data-sec="apps" open>
+    <summary>Apps <span class="sum" id="sumApps"></span></summary>
+    <div class="search">
+      <input type="text" id="search" placeholder="Search Steam… (Enter adds the top hit)" autocomplete="off">
+      <div class="results" id="results"></div>
+    </div>
+    <ul class="apps" id="appList"></ul>
+    <div class="row">
+      <button class="small" id="addBlankBtn" title="Add a tile you fill with your own image">+ Custom image</button>
+      <span class="sp"></span>
+      <button class="small" id="pasteToggle">Paste IDs…</button>
+    </div>
+    <div id="pasteBox" hidden>
+      <textarea id="appInput" placeholder="One per line: app IDs or store URLs&#10;620&#10;https://store.steampowered.com/app/400/Portal/"></textarea>
+      <div class="row" style="margin-top:6px"><button class="primary small" id="loadBtn">Load list</button><span class="hint" style="margin:0">Replaces the list above.</span></div>
+    </div>
+    <p class="hint">Drag rows to reorder. ↑H / ↑V uploads your own horizontal / vertical art (or drop an image on a row).</p>
+  </details>
 
-  <h2>Layout</h2>
-  <div class="row">
-    <label>Mode
-      <select id="mode">
-        <option value="auto">Auto grid (least cropping)</option>
-        <option value="row">Single row</option>
-        <option value="col">Single column</option>
-        <option value="hero">First app as hero</option>
-      </select>
-    </label>
-    <label class="fixed" style="width:90px">Hero size %
-      <input type="number" id="heroPct" min="20" max="90" value="55">
-    </label>
-  </div>
-  <div class="row">
-    <label>Gap (px at 1x)<input type="number" id="gap" min="0" max="60" value="4"></label>
-    <label class="fixed">Gap / bg<br><input type="color" id="bgColor" value="#000000"></label>
-  </div>
-  <div class="row">
-    <label>Source art
-      <select id="srcPref">
-        <option value="auto">Auto by cell shape</option>
-        <option value="h">Always horizontal</option>
-        <option value="v">Always vertical (library)</option>
-      </select>
-    </label>
-  </div>
+  <details class="sec" data-sec="layout">
+    <summary>Layout <span class="sum" id="sumLayout"></span></summary>
+    <div class="row">
+      <label>Mode
+        <select id="mode">
+          <option value="auto">Auto grid</option>
+          <option value="row">Single row</option>
+          <option value="col">Single column</option>
+          <option value="hero">First app as hero</option>
+        </select>
+      </label>
+      <label class="fixed" style="width:84px" id="heroPctWrap">Hero %
+        <input type="number" id="heroPct" min="20" max="90" value="55">
+      </label>
+    </div>
+    <div class="row">
+      <label>Source art
+        <select id="srcPref">
+          <option value="auto">Auto by tile shape</option>
+          <option value="h">Always horizontal</option>
+          <option value="v">Always vertical</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>Gap (px)<input type="number" id="gap" min="0" max="60" value="4"></label>
+      <label class="fixed">Gap colour<br><input type="color" id="bgColor" value="#000000"></label>
+    </div>
+  </details>
 
-  <h2>Title banner</h2>
-  <div class="row">
-    <label>Text<input type="text" id="title" placeholder="(none)"></label>
-  </div>
-  <div class="row">
-    <label>Position
-      <select id="titlePos">
-        <option value="bottom">Bottom</option>
-        <option value="top">Top</option>
-        <option value="center">Center</option>
-      </select>
+  <details class="sec" data-sec="title">
+    <summary>Title banner <span class="sum" id="sumTitle"></span></summary>
+    <div class="row">
+      <label>Text<input type="text" id="title" placeholder="Empty = no banner"></label>
+    </div>
+    <div id="titleOpts">
+      <div class="row">
+        <label>Position
+          <select id="titlePos">
+            <option value="bottom">Bottom</option>
+            <option value="top">Top</option>
+            <option value="center">Center</option>
+          </select>
+        </label>
+        <label class="fixed" style="width:84px">Height %<input type="number" id="titleH" min="5" max="60" value="20"></label>
+      </div>
+      <div class="row"><label class="check"><input type="checkbox" id="titleOverlay"> Draw over the art</label></div>
+      <div class="row">
+        <label class="fixed">Text<br><input type="color" id="titleColor" value="#ffffff"></label>
+        <label class="fixed">Band<br><input type="color" id="bandColor" value="#000000"></label>
+        <label>Band opacity %<input type="number" id="bandAlpha" min="0" max="100" value="70"></label>
+      </div>
+      <div class="row">
+        <label>Font (CSS, {size} = px)<input type="text" id="titleFont" value="800 {size}px system-ui, sans-serif"></label>
+      </div>
+    </div>
+  </details>
+
+  <details class="sec" data-sec="sizes">
+    <summary>Output sizes <span class="sum" id="sumSizes"></span></summary>
+    <table class="sizes" id="sizeTable"></table>
+    <div class="row" style="margin-top:6px">
+      <button class="small" id="addSizeBtn">+ Add size</button>
+      <button class="small" id="resetSizesBtn">Reset to defaults</button>
+    </div>
+    <p class="hint">Defaults are Steam's bundle assets: four standard capsules plus the 707×232 Bundle Header.</p>
+  </details>
+
+  <details class="sec" data-sec="steam">
+    <summary>Steam data <span class="sum" id="sumSteam"></span></summary>
+    <label>Lookup service
+      <input type="text" id="api" placeholder="Empty = search off">
     </label>
-    <label>Height %<input type="number" id="titleH" min="5" max="60" value="20"></label>
-  </div>
-  <div class="row"><label class="check"><input type="checkbox" id="titleOverlay"> Overlay on art (otherwise top/bottom banners get their own space)</label></div>
-  <div class="row">
-    <label class="fixed">Text<br><input type="color" id="titleColor" value="#ffffff"></label>
-    <label class="fixed">Band<br><input type="color" id="bandColor" value="#000000"></label>
-    <label>Band opacity %<input type="number" id="bandAlpha" min="0" max="100" value="70"></label>
-  </div>
-  <div class="row">
-    <label>Font<input type="text" id="titleFont" value="800 {size}px system-ui, sans-serif"></label>
-  </div>
-
-  <h2>Output sizes</h2>
-  <table class="sizes" id="sizeTable"></table>
-  <div class="row" style="margin-top:6px">
-    <button class="small" id="addSizeBtn">+ Add size</button>
-    <button class="small" id="resetSizesBtn">Reset to defaults</button>
-  </div>
-  <p class="hint">Defaults are what Steamworks lists for bundles: the four standard capsules plus the bundle-only Bundle Header (top of the bundle page). Saved an older list? Hit <b>Reset to defaults</b>.</p>
-
-  <h2>Steam data</h2>
-  <label>Lookup service (search, names, art paths)
-    <input type="text" id="api" placeholder="https://your-worker.workers.dev">
-  </label>
-  <p class="hint">Steam's store API blocks requests from other websites, so search and lookups go through a small relay. The default is SteamPoacher's public relay. To use your own, deploy <a href="https://github.com/kebabskal/steam-bundle-assets/blob/main/worker.js" style="color:var(--accent)">worker.js</a> and paste its URL here. Leave it empty to turn search off.</p>
-  <label style="margin-top:10px">CORS proxy (optional fallback)
-    <input type="text" id="proxy" placeholder="e.g. https://corsproxy.io/?url={url}">
-  </label>
-  <p class="hint">Rarely needed: Steam's image CDN allows cross-origin loads. Use <code>{url}</code> as the placeholder, or the URL is appended.</p>
+    <p class="hint">Relay used for search, names and art paths, because Steam's store API blocks other websites. The default is SteamPoacher's public relay. To run your own, see <a href="https://github.com/kebabskal/steam-bundle-assets/blob/main/worker.js" style="color:var(--accent)">worker.js</a>.</p>
+    <label style="margin-top:10px">CORS proxy for images
+      <input type="text" id="proxy" placeholder="Usually not needed">
+    </label>
+    <p class="hint">Only needed if art won't load. Use <code>{url}</code> as the placeholder, or the URL is appended.</p>
+  </details>
 </aside>
 
 <section class="out">
@@ -387,6 +414,7 @@ async function setUserImage(app, file, which) {
 // ---------- app list UI ----------
 let dragIdx = null;
 function renderAppList() {
+  setTimeout(updateSidebar);
   const ul = $("appList");
   ul.innerHTML = "";
   apps.forEach((a, i) => {
@@ -693,6 +721,7 @@ function bindCanvas(cv, si) {
 }
 const clamp01 = v => Math.max(0, Math.min(1, v));
 let saveT; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
+addEventListener("pagehide", () => { clearTimeout(saveT); save(); });
 
 // ---------- export ----------
 function canvasBlob(cv, type) {
@@ -740,6 +769,13 @@ function makeZip(files) {
   end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
   return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
 }
+// "Game A x Game B x Game C.zip"
+function zipName() {
+  const names = apps.map(a => a.id && a.name === "App " + a.id ? a.id : a.id ? a.name : a.name.replace(/\.[^.]+$/, ""));
+  let base = names.map(n => n.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean).join(" x ");
+  if (base.length > 180) base = base.slice(0, 180).trim() + "…";
+  return (base || "bundle_assets") + ".zip";
+}
 async function downloadZip() {
   const files = [];
   try {
@@ -751,7 +787,7 @@ async function downloadZip() {
       files.push({ name: `${sizes[si].name}_${sizes[si].w}x${sizes[si].h}.png`, data: new Uint8Array(await blob.arrayBuffer()) });
     }
   } catch (e) { return exportErr(e); }
-  if (files.length) saveBlob(makeZip(files), "bundle_assets.zip");
+  if (files.length) saveBlob(makeZip(files), zipName());
 }
 
 // ---------- wiring ----------
@@ -777,11 +813,45 @@ $("api").addEventListener("change", () => {
   apps.forEach(a => { if (a.id && !(a.hUser && a.vUser)) fetchApp(a); });
 });
 
+// ---------- sidebar tidy-up ----------
+const MODE_LABEL = { auto: "Auto grid", row: "Single row", col: "Single column", hero: "Hero" };
+function updateSidebar() {
+  const ids = apps.length;
+  $("sumApps").textContent = ids ? ids + (ids === 1 ? " app" : " apps") : "none yet";
+  $("sumLayout").textContent = MODE_LABEL[$("mode").value] + ($("mode").value === "hero" ? " " + $("heroPct").value + "%" : "") + " · gap " + $("gap").value;
+  const t = $("title").value.trim();
+  $("sumTitle").textContent = t ? "“" + t + "”" : "off";
+  const on = sizes.filter(x => x.on).length;
+  $("sumSizes").textContent = on + " of " + sizes.length + " on";
+  const api = $("api").value.trim();
+  $("sumSteam").textContent = !api ? "search off" : api === DEFAULT_API ? "SteamPoacher relay" : "custom relay";
+  $("heroPctWrap").hidden = $("mode").value !== "hero";
+  $("titleOpts").hidden = !t;
+  $("titleOverlay").closest(".row").hidden = $("titlePos").value === "center";
+}
+const SEC_KEY = STORE_KEY + ":open";
+try {
+  const open = JSON.parse(localStorage.getItem(SEC_KEY) || "null");
+  if (open) document.querySelectorAll("details.sec").forEach(d => d.open = open.includes(d.dataset.sec));
+} catch {}
+document.querySelectorAll("details.sec").forEach(d => d.addEventListener("toggle", () => {
+  const open = [...document.querySelectorAll("details.sec")].filter(x => x.open).map(x => x.dataset.sec);
+  try { localStorage.setItem(SEC_KEY, JSON.stringify(open)); } catch {}
+}));
+$("pasteToggle").onclick = () => {
+  const box = $("pasteBox"); box.hidden = !box.hidden;
+  $("pasteToggle").textContent = box.hidden ? "Paste IDs…" : "Hide paste";
+  if (!box.hidden) $("appInput").focus();
+};
+document.querySelector("aside").addEventListener("input", updateSidebar);
+document.querySelector("aside").addEventListener("click", () => setTimeout(updateSidebar));
+
 $("api").value = DEFAULT_API;
 restore();
 renderSizes();
 renderAppList();
 renderAll();
+updateSidebar();
 </script>
 </body>
 </html>
