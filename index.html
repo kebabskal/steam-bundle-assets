@@ -154,7 +154,7 @@
     <button class="small" id="addSizeBtn">+ Add size</button>
     <button class="small" id="resetSizesBtn">Reset to defaults</button>
   </div>
-  <p class="hint">Defaults are Steam's current capsule sizes. Double-check against the Steamworks bundle page before uploading.</p>
+  <p class="hint">Defaults are what Steamworks lists for bundles: the four standard capsules plus the bundle-only Bundle Header (top of the bundle page). Saved an older list? Hit <b>Reset to defaults</b>.</p>
 
   <h2>Steam data</h2>
   <label>Lookup service (search, names, art paths)
@@ -186,6 +186,7 @@ const DEFAULT_SIZES = [
   { name: "small_capsule",    w: 462,  h: 174, on: true },
   { name: "main_capsule",     w: 1232, h: 706, on: true },
   { name: "vertical_capsule", w: 748,  h: 896, on: true },
+  { name: "bundle_header",    w: 707,  h: 232, on: true },
 ];
 const CDN_BASES = [
   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/",

@@ -8,7 +8,17 @@ It runs entirely in the browser.
 3. Drag a tile to reposition its art, scroll to zoom, and double-click to reset it. Crops are stored per output size.
 4. Download one PNG/JPG at a time or all sizes as a ZIP.
 
-The default output sizes are Steam's current capsule sizes (920×430, 462×174, 1232×706, 748×896). You can edit them, or add your own in the sidebar. Check them against Steamworks before you upload.
+The default output sizes are the ones [Steamworks lists for bundles](https://partner.steamgames.com/doc/store/assets/standard#bundle_assets):
+
+| Asset | Size | Where it shows |
+|---|---|---|
+| Header capsule | 920×430 | Top of store pages, recommendations, Daily Deals |
+| Small capsule | 462×174 | Search results and lists (logo must stay readable) |
+| Main capsule | 1232×706 | Front-page carousel |
+| Vertical capsule | 748×896 | Seasonal sale and sale pages |
+| Bundle header | 707×232 | Top of the bundle's own page (bundles only) |
+
+Bundle images are optional, but a bundle only shows up in Steam search once they are uploaded. You can edit the sizes or add your own in the sidebar.
 
 Art comes from Steam's public CDN, which allows cross-origin loads. Horizontal tiles use the main capsule or header, and vertical tiles use the library capsule. 2× versions are used where they exist. You can always upload your own art instead (↑H / ↑V, or drop an image on the app's row).
 
