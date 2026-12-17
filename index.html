@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steam Bundle Asset Maker</title>
+<style>
+  :root {
+    --bg: #14181f; --panel: #1c222b; --panel2: #232a35; --line: #2e3744;
+    --text: #e6eaf0; --muted: #8b96a6; --accent: #4fa3ff; --bad: #ff6b6b; --ok: #5ccf8a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 20px; border-bottom: 1px solid var(--line); display: flex; align-items: baseline; gap: 14px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--muted); font-size: 13px; }
+  main { display: grid; grid-template-columns: 380px 1fr; min-height: calc(100vh - 52px); }
+  aside { border-right: 1px solid var(--line); padding: 16px; overflow-y: auto; max-height: calc(100vh - 52px); position: sticky; top: 0; }
+  section.out { padding: 16px 20px; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 20px 0 8px; }
+  h2:first-child { margin-top: 0; }
+  textarea, input, select, button { font: inherit; color: inherit; }
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  }
+  textarea { min-height: 90px; resize: vertical; font-family: ui-monospace, monospace; font-size: 13px; }
+  input[type=color] { width: 36px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; }
+  button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+  button.small { padding: 2px 7px; font-size: 12px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .row > label { flex: 1; }
+  .row > label.fixed { flex: 0 0 auto; }
+  label { display: block; font-size: 12px; color: var(--muted); }
+  label > input, label > select { margin-top: 3px; color: var(--text); }
+  .hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  .apps { list-style: none; margin: 0; padding: 0; }
+  .apps li { display: grid; grid-template-columns: 72px 1fr auto; gap: 8px; align-items: center; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; margin-bottom: 6px; }
+  .apps li.dragover { border-color: var(--accent); }
+  .apps .thumb { width: 72px; height: 34px; background: #000 center/cover no-repeat; border-radius: 3px; }
+  .apps .meta { font-size: 12px; min-width: 0; }
+  .apps .meta b { display: block; font-size: 13px; }
+  .apps .meta .st { color: var(--muted); }
+  .apps .meta .st.bad { color: var(--bad); }
+  .apps .meta .st.ok { color: var(--ok); }
+  .apps .btns { display: flex; gap: 3px; flex-wrap: wrap; justify-content: flex-end; max-width: 120px; }
+  .sizes { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sizes td { padding: 2px 3px; }
+  .sizes input[type=text], .sizes input[type=number] { padding: 3px 5px; }
+  .sizes input[type=number] { width: 70px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
+  .toolbar .hint { margin: 0 0 0 6px; }
+  .assets { display: flex; flex-direction: column; gap: 22px; }
+  .asset { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .asset .head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .asset .head b { font-size: 15px; }
+  .asset .head span { color: var(--muted); }
+  .asset .head .sp { flex: 1; }
+  .asset canvas { display: block; max-width: 100%; height: auto; cursor: grab; background: repeating-conic-gradient(#2a2f38 0 25%, #20242b 0 50%) 0 0/16px 16px; }
+  .asset canvas.dragging { cursor: grabbing; }
+  .empty { color: var(--muted); padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+  .check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
+  .check input { margin: 0; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } aside { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Steam Bundle Asset Maker</h1>
+  <span>App list in, bundle capsules out. Everything runs in your browser.</span>
+</header>
+<main>
+<aside>
+  <h2>Apps</h2>
+  <textarea id="appInput" placeholder="One per line: app IDs or store URLs&#10;620&#10;https://store.steampowered.com/app/400/Portal/"></textarea>
+  <div class="row" style="margin-top:8px">
+    <button class="primary" id="loadBtn">Load apps</button>
+    <button id="addBlankBtn" title="Add a slot you fill with your own image">+ Custom image</button>
+  </div>
+  <ul class="apps" id="appList"></ul>
+  <p class="hint">Drag rows to reorder. ↑H / ↑V upload your own horizontal / vertical art for an app (or drop an image file on its row).</p>
+
+  <h2>Layout</h2>
+  <div class="row">
+    <label>Mode
+      <select id="mode">
+        <option value="auto">Auto grid (least cropping)</option>
+        <option value="row">Single row</option>
+        <option value="col">Single column</option>
+        <option value="hero">First app as hero</option>
+      </select>
+    </label>
+    <label class="fixed" style="width:90px">Hero size %
+      <input type="number" id="heroPct" min="20" max="90" value="55">
+    </label>
+  </div>
+  <div class="row">
+    <label>Gap (px at 1x)<input type="number" id="gap" min="0" max="60" value="4"></label>
+    <label class="fixed">Gap / bg<br><input type="color" id="bgColor" value="#000000"></label>
+  </div>
+  <div class="row">
+    <label>Source art
+      <select id="srcPref">
+        <option value="auto">Auto by cell shape</option>
+        <option value="h">Always horizontal</option>
+        <option value="v">Always vertical (library)</option>
+      </select>
+    </label>
+  </div>
+
+  <h2>Title banner</h2>
+  <div class="row">
+    <label>Text<input type="text" id="title" placeholder="(none)"></label>
+  </div>
+  <div class="row">
+    <label>Position
+      <select id="titlePos">
+        <option value="bottom">Bottom</option>
+        <option value="top">Top</option>
+        <option value="center">Center</option>
+      </select>
+    </label>
+    <label>Height %<input type="number" id="titleH" min="5" max="60" value="20"></label>
+  </div>
+  <div class="row"><label class="check"><input type="checkbox" id="titleOverlay"> Overlay on art (otherwise top/bottom banners get their own space)</label></div>
+  <div class="row">
+    <label class="fixed">Text<br><input type="color" id="titleColor" value="#ffffff"></label>
+    <label class="fixed">Band<br><input type="color" id="bandColor" value="#000000"></label>
+    <label>Band opacity %<input type="number" id="bandAlpha" min="0" max="100" value="70"></label>
+  </div>
+  <div class="row">
+    <label>Font<input type="text" id="titleFont" value="800 {size}px system-ui, sans-serif"></label>
+  </div>
+
+  <h2>Output sizes</h2>
+  <table class="sizes" id="sizeTable"></table>
+  <div class="row" style="margin-top:6px">
+    <button class="small" id="addSizeBtn">+ Add size</button>
+    <button class="small" id="resetSizesBtn">Reset to defaults</button>
+  </div>
+  <p class="hint">Defaults are Steam's current capsule sizes. Double-check against the Steamworks bundle page before uploading.</p>
+
+  <h2>Image source</h2>
+  <label>CORS proxy (optional)
+    <input type="text" id="proxy" placeholder="e.g. https://corsproxy.io/?url={url}">
+  </label>
+  <p class="hint">Only needed if Steam's CDN refuses cross-origin loads in your browser. Use <code>{url}</code> as the placeholder, or the URL is appended.</p>
+</aside>
+
+<section class="out">
+  <div class="toolbar">
+    <button class="primary" id="zipBtn">Download all (.zip)</button>
+    <button id="resetCropsBtn">Reset all crops</button>
+    <span class="hint">Drag a tile to reposition it · scroll / pinch to zoom · double-click to reset that tile.</span>
+  </div>
+  <div class="assets" id="assets"></div>
+</section>
+</main>
+
+<script>
+"use strict";
+
+// ---------- defaults ----------
+const DEFAULT_SIZES = [
+  { name: "header_capsule",   w: 920,  h: 430, on: true },
+  { name: "small_capsule",    w: 462,  h: 174, on: true },
+  { name: "main_capsule",     w: 1232, h: 706, on: true },
+  { name: "vertical_capsule", w: 748,  h: 896, on: true },
+];
+const CDN_BASES = [
+  "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/",
+  "https://cdn.akamai.steamstatic.com/steam/apps/{id}/",
+  "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/{id}/",
+];
+const H_FILES = ["capsule_616x353.jpg", "header.jpg"];
+const V_FILES = ["library_600x900_2x.jpg", "library_600x900.jpg"];
+const SETTINGS_IDS = ["titleOverlay","mode","heroPct","gap","bgColor","srcPref","title","titlePos","titleH","titleColor","bandColor","bandAlpha","titleFont","proxy"];
+const STORE_KEY = "steam-bundle-assets-v1";
+
+// ---------- state ----------
+let apps = [];          // {key, id, name, h:Image|null, v:Image|null, status}
+let sizes = DEFAULT_SIZES.map(s => ({...s}));
+let crops = {};         // `${sizeIdx}|${appKey}` -> {fx, fy, z}
+let keySeq = 0;
+const $ = id => document.getElementById(id);
+
+// ---------- persistence ----------
+function save() {
+  const s = {};
+  SETTINGS_IDS.forEach(id => s[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value);
+  const data = {
+    settings: s, sizes, crops,
+    appInput: $("appInput").value,
+    order: apps.filter(a => a.id).map(a => a.id),
+  };
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch {}
+}
+function restore() {
+  let data;
+  try { data = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch {}
+  if (!data) return;
+  if (data.settings) SETTINGS_IDS.forEach(id => { if (data.settings[id] != null) { if ($(id).type === "checkbox") $(id).checked = !!data.settings[id]; else $(id).value = data.settings[id]; } });
+  if (Array.isArray(data.sizes) && data.sizes.length) sizes = data.sizes;
+  if (data.appInput) $("appInput").value = data.appInput;
+  if (Array.isArray(data.order) && data.order.length) {
+    loadApps(data.order);
+    // crops reference app keys which are app ids for Steam apps, so they survive reloads
+    crops = data.crops || {};
+  }
+}
+
+// ---------- parsing ----------
+function parseIds(text) {
+  const out = [];
+  for (const tok of text.split(/[\s,;]+/)) {
+    if (!tok) continue;
+    const m = tok.match(/\/app\/(\d+)/) || tok.match(/^(\d+)$/);
+    if (m && !out.includes(m[1])) out.push(m[1]);
+  }
+  return out;
+}
+
+// ---------- image loading ----------
+function proxied(url) {
+  const p = $("proxy").value.trim();
+  if (!p) return url;
+  return p.includes("{url}") ? p.replace("{url}", encodeURIComponent(url)) : p + url;
+}
+function loadImage(src, cors = true) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    if (cors) img.crossOrigin = "anonymous";
+    img.onload = () => (img.naturalWidth > 1 ? res(img) : rej(new Error("empty")));
+    img.onerror = () => rej(new Error("load failed"));
+    img.src = src;
+  });
+}
+async function firstLoading(id, files) {
+  for (const base of CDN_BASES) {
+    for (const f of files) {
+      try { return await loadImage(proxied(base.replace("{id}", id) + f)); } catch {}
+    }
+  }
+  return null;
+}
+async function fetchApp(app) {
+  app.status = "loading…"; renderAppList();
+  const [h, v] = await Promise.all([firstLoading(app.id, H_FILES), firstLoading(app.id, V_FILES)]);
+  if (!app.hUser) app.h = h;
+  if (!app.vUser) app.v = v;
+  app.status = (app.h || app.v)
+    ? (app.h && app.v ? "ok" : app.h ? "ok (no vertical art)" : "ok (no horizontal art)")
+    : "couldn't load. Upload art or set a CORS proxy";
+  renderAppList(); renderAll();
+}
+function loadApps(ids) {
+  const existing = new Map(apps.map(a => [a.id, a]));
+  const custom = apps.filter(a => !a.id);
+  apps = ids.map(id => existing.get(id) || { key: id, id, name: "App " + id, h: null, v: null, status: "" });
+  apps.push(...custom);
+  apps.forEach(a => { if (a.id && !a.h && !a.v && !a.hUser && !a.vUser) fetchApp(a); });
+  fetchNames(apps.filter(a => a.id && a.name.startsWith("App ")));
+  renderAppList(); renderAll(); save();
+}
+// Names are cosmetic. Steam's store API has no CORS, so only try it through the proxy.
+async function fetchNames(list) {
+  if (!$("proxy").value.trim()) return;
+  for (const a of list) {
+    try {
+      const r = await fetch(proxied(`https://store.steampowered.com/api/appdetails?appids=${a.id}&filters=basic`));
+      const j = await r.json();
+      const n = j?.[a.id]?.data?.name;
+      if (n) { a.name = n; renderAppList(); }
+    } catch {}
+  }
+}
+function fileToImage(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file);
+    loadImage(url, false).then(res, rej);
+  });
+}
+async function setUserImage(app, file, which) {
+  const img = await fileToImage(file);
+  if (!which) which = img.naturalWidth >= img.naturalHeight ? "h" : "v";
+  app[which] = img; app[which + "User"] = true;
+  app.status = "ok (custom " + (which === "h" ? "horizontal" : "vertical") + ")";
+  renderAppList(); renderAll();
+}
+
+// ---------- app list UI ----------
+let dragIdx = null;
+function renderAppList() {
+  const ul = $("appList");
+  ul.innerHTML = "";
+  apps.forEach((a, i) => {
+    const li = document.createElement("li");
+    li.draggable = true;
+    const thumb = a.h || a.v;
+    const stCls = a.status.startsWith("ok") ? "ok" : a.status.startsWith("couldn") ? "bad" : "";
+    li.innerHTML = `
+      <div class="thumb" style="${thumb ? `background-image:url('${thumb.src}')` : ""}"></div>
+      <div class="meta"><b></b><span class="st ${stCls}"></span></div>
+      <div class="btns">
+        <button class="small" data-a="up" title="Move up">↑</button>
+        <button class="small" data-a="down" title="Move down">↓</button>
+        <button class="small" data-a="uh" title="Upload horizontal art">↑H</button>
+        <button class="small" data-a="uv" title="Upload vertical art">↑V</button>
+        <button class="small" data-a="rm" title="Remove">✕</button>
+      </div>`;
+    li.querySelector("b").textContent = a.id ? `${a.name}${a.name.includes(a.id) ? "" : " · " + a.id}` : a.name;
+    li.querySelector(".st").textContent = a.status;
+    li.querySelector(".btns").addEventListener("click", e => {
+      const act = e.target.dataset.a; if (!act) return;
+      if (act === "up" && i > 0) [apps[i-1], apps[i]] = [apps[i], apps[i-1]];
+      else if (act === "down" && i < apps.length - 1) [apps[i+1], apps[i]] = [apps[i], apps[i+1]];
+      else if (act === "rm") apps.splice(i, 1);
+      else if (act === "uh" || act === "uv") return pickFile(f => setUserImage(a, f, act === "uh" ? "h" : "v"));
+      syncInputFromApps(); renderAppList(); renderAll(); save();
+    });
+    li.addEventListener("dragstart", () => { dragIdx = i; });
+    li.addEventListener("dragover", e => { e.preventDefault(); li.classList.add("dragover"); });
+    li.addEventListener("dragleave", () => li.classList.remove("dragover"));
+    li.addEventListener("drop", e => {
+      e.preventDefault(); li.classList.remove("dragover");
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f && f.type.startsWith("image/")) { setUserImage(a, f); return; }
+      if (dragIdx == null || dragIdx === i) return;
+      const [m] = apps.splice(dragIdx, 1); apps.splice(i, 0, m); dragIdx = null;
+      syncInputFromApps(); renderAppList(); renderAll(); save();
+    });
+    ul.appendChild(li);
+  });
+}
+function syncInputFromApps() {
+  $("appInput").value = apps.filter(a => a.id).map(a => a.id).join("\n");
+}
+function pickFile(cb) {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "image/*";
+  inp.onchange = () => inp.files[0] && cb(inp.files[0]);
+  inp.click();
+}
+
+// ---------- sizes UI ----------
+function renderSizes() {
+  const t = $("sizeTable");
+  t.innerHTML = "";
+  sizes.forEach((s, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input type="checkbox" ${s.on ? "checked" : ""} data-k="on"></td>
+      <td><input type="text" value="" data-k="name"></td>
+      <td><input type="number" min="16" max="4096" value="${s.w}" data-k="w"></td>
+      <td>×</td>
+      <td><input type="number" min="16" max="4096" value="${s.h}" data-k="h"></td>
+      <td><button class="small" data-k="rm" title="Remove">✕</button></td>`;
+    tr.querySelector('[data-k=name]').value = s.name;
+    tr.addEventListener("input", e => {
+      const k = e.target.dataset.k;
+      if (k === "on") s.on = e.target.checked;
+      else if (k === "name") s.name = e.target.value.replace(/[^\w.-]+/g, "_");
+      else if (k === "w" || k === "h") s[k] = Math.max(16, Math.min(4096, +e.target.value || 16));
+      renderAll(); save();
+    });
+    tr.querySelector("[data-k=rm]").onclick = () => { sizes.splice(i, 1); remapCropsAfterRemove(i); renderSizes(); renderAll(); save(); };
+    t.appendChild(tr);
+  });
+}
+function remapCropsAfterRemove(idx) {
+  const n = {};
+  for (const [k, v] of Object.entries(crops)) {
+    const [si, ak] = k.split("|"); const s = +si;
+    if (s === idx) continue;
+    n[`${s > idx ? s - 1 : s}|${ak}`] = v;
+  }
+  crops = n;
+}
+
+// ---------- layout ----------
+const H_ASPECT = 616 / 353, V_ASPECT = 600 / 900;
+function aspectLoss(cellA, srcA) { return 1 - Math.min(cellA / srcA, srcA / cellA); }
+function cellLoss(w, h) {
+  const a = w / h, pref = $("srcPref").value;
+  if (pref === "h") return aspectLoss(a, H_ASPECT);
+  if (pref === "v") return aspectLoss(a, V_ASPECT);
+  return Math.min(aspectLoss(a, H_ASPECT), aspectLoss(a, V_ASPECT));
+}
+// rows: array of item counts per row, fills rect; items in a row share width equally.
+function gridRects(n, x, y, W, H, gap, rowsCounts, vertical) {
+  const rects = [];
+  const R = rowsCounts.length;
+  if (!vertical) {
+    const rh = (H - gap * (R - 1)) / R;
+    rowsCounts.forEach((c, r) => {
+      const cw = (W - gap * (c - 1)) / c;
+      for (let i = 0; i < c; i++) rects.push({ x: x + i * (cw + gap), y: y + r * (rh + gap), w: cw, h: rh });
+    });
+  } else {
+    const cw = (W - gap * (R - 1)) / R;
+    rowsCounts.forEach((c, r) => {
+      const rh = (H - gap * (c - 1)) / c;
+      for (let i = 0; i < c; i++) rects.push({ x: x + r * (cw + gap), y: y + i * (rh + gap), w: cw, h: rh });
+    });
+  }
+  return rects;
+}
+function splitCounts(n, groups) {
+  // distribute n items over `groups` rows, extra items go to the earlier rows
+  const base = Math.floor(n / groups), extra = n % groups;
+  return Array.from({ length: groups }, (_, i) => base + (i < extra ? 1 : 0));
+}
+function bestGrid(n, x, y, W, H, gap) {
+  if (n <= 0) return [];
+  let best = null;
+  for (const vertical of [false, true]) {
+    for (let g = 1; g <= n; g++) {
+      const rects = gridRects(n, x, y, W, H, gap, splitCounts(n, g), vertical);
+      if (rects.some(r => r.w < 4 || r.h < 4)) continue;
+      const loss = rects.reduce((s, r) => s + cellLoss(r.w, r.h), 0) / n;
+      if (!best || loss < best.loss - 1e-6) best = { loss, rects };
+    }
+  }
+  return best ? best.rects : [];
+}
+function layout(n, X, Y, W, H, gap) {
+  const mode = $("mode").value;
+  if (n === 0) return [];
+  if (mode === "row") return gridRects(n, X, Y, W, H, gap, [n], true);
+  if (mode === "col") return gridRects(n, X, Y, W, H, gap, [n], false);
+  if (mode === "hero" && n > 1) {
+    const pct = Math.max(20, Math.min(90, +$("heroPct").value || 55)) / 100;
+    // hero goes on the long side: left for wide canvases, top for tall ones
+    if (W >= H) {
+      const hw = Math.round((W - gap) * pct);
+      return [{ x: X, y: Y, w: hw, h: H }, ...bestGrid(n - 1, X + hw + gap, Y, W - hw - gap, H, gap)];
+    } else {
+      const hh = Math.round((H - gap) * pct);
+      return [{ x: X, y: Y, w: W, h: hh }, ...bestGrid(n - 1, X, Y + hh + gap, W, H - hh - gap, gap)];
+    }
+  }
+  return bestGrid(n, X, Y, W, H, gap);
+}
+
+// ---------- drawing ----------
+function pickSource(app, r) {
+  const pref = $("srcPref").value;
+  if (pref === "h") return app.h || app.v;
+  if (pref === "v") return app.v || app.h;
+  const a = r.w / r.h;
+  if (!app.h) return app.v; if (!app.v) return app.h;
+  return aspectLoss(a, V_ASPECT) < aspectLoss(a, app.h.naturalWidth / app.h.naturalHeight) ? app.v : app.h;
+}
+function getCrop(si, app) {
+  return crops[`${si}|${app.key}`] || { fx: 0.5, fy: 0.5, z: 1 };
+}
+function placement(img, r, c) {
+  const s = Math.max(r.w / img.naturalWidth, r.h / img.naturalHeight) * c.z;
+  const dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+  return { x: r.x + (r.w - dw) * c.fx, y: r.y + (r.h - dh) * c.fy, w: dw, h: dh };
+}
+function drawAsset(canvas, si) {
+  const S = sizes[si];
+  canvas.width = S.w; canvas.height = S.h;
+  const ctx = canvas.getContext("2d");
+  ctx.imageSmoothingQuality = "high";
+  const scale = S.w / 460; // gap is specified at roughly 1x capsule scale
+  const gap = Math.round((+$("gap").value || 0) * Math.max(1, scale / 2));
+  ctx.fillStyle = $("bgColor").value;
+  ctx.fillRect(0, 0, S.w, S.h);
+  const list = apps;
+  const band = titleBand(S.w, S.h);
+  let ay = 0, ah = S.h;
+  if (band && !$("titleOverlay").checked && $("titlePos").value !== "center") {
+    if ($("titlePos").value === "top") ay = band.h; 
+    ah = S.h - band.h;
+  }
+  const rects = layout(list.length, 0, ay, S.w, ah, gap).map(r => ({
+    x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.x + r.w) - Math.round(r.x), h: Math.round(r.y + r.h) - Math.round(r.y),
+  }));
+  canvas._cells = rects.map((r, i) => ({ r, app: list[i] }));
+  rects.forEach((r, i) => {
+    const app = list[i], img = pickSource(app, r);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
+    if (img) {
+      const p = placement(img, r, getCrop(si, app));
+      ctx.drawImage(img, p.x, p.y, p.w, p.h);
+    } else {
+      ctx.fillStyle = "#333"; ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.fillStyle = "#999"; ctx.font = `${Math.max(12, r.h / 8)}px system-ui`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(app.id || "no image", r.x + r.w / 2, r.y + r.h / 2);
+    }
+    ctx.restore();
+  });
+  drawTitle(ctx, S.w, S.h);
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
+}
+function titleBand(W, H) {
+  if (!$("title").value.trim()) return null;
+  const bh = Math.round(H * Math.max(5, Math.min(60, +$("titleH").value || 20)) / 100);
+  const pos = $("titlePos").value;
+  return { y: pos === "top" ? 0 : pos === "bottom" ? H - bh : Math.round((H - bh) / 2), h: bh };
+}
+function drawTitle(ctx, W, H) {
+  const text = $("title").value.trim();
+  const band = titleBand(W, H);
+  if (!band) return;
+  const { y, h: bh } = band;
+  ctx.fillStyle = hexA($("bandColor").value, (+$("bandAlpha").value || 0) / 100);
+  ctx.fillRect(0, y, W, bh);
+  const tmpl = $("titleFont").value.includes("{size}") ? $("titleFont").value : "800 {size}px system-ui, sans-serif";
+  let size = bh * 0.62;
+  ctx.font = tmpl.replace("{size}", size.toFixed(1));
+  const maxW = W * 0.92, mw = ctx.measureText(text).width;
+  if (mw > maxW) { size *= maxW / mw; ctx.font = tmpl.replace("{size}", size.toFixed(1)); }
+  ctx.fillStyle = $("titleColor").value;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(text, W / 2, y + bh / 2 + size * 0.04);
+}
+
+// ---------- assets UI ----------
+function renderAll() {
+  const box = $("assets");
+  box.innerHTML = "";
+  if (!apps.length) {
+    box.innerHTML = `<div class="empty">Paste some Steam app IDs or store links on the left and hit <b>Load apps</b>.</div>`;
+    return;
+  }
+  sizes.forEach((S, si) => {
+    if (!S.on) return;
+    const div = document.createElement("div");
+    div.className = "asset";
+    div.innerHTML = `<div class="head"><b></b><span>${S.w} × ${S.h}</span><span class="sp"></span>
+      <button class="small" data-a="reset">Reset crops</button>
+      <button class="small" data-a="png">PNG</button>
+      <button class="small" data-a="jpg">JPG</button></div>`;
+    div.querySelector("b").textContent = S.name;
+    const cv = document.createElement("canvas");
+    cv.style.width = Math.min(S.w, 1100) + "px";
+    div.appendChild(cv);
+    box.appendChild(div);
+    drawAsset(cv, si);
+    bindCanvas(cv, si);
+    div.querySelector("[data-a=png]").onclick = () => downloadCanvas(cv, S.name, "png");
+    div.querySelector("[data-a=jpg]").onclick = () => downloadCanvas(cv, S.name, "jpg");
+    div.querySelector("[data-a=reset]").onclick = () => {
+      for (const k of Object.keys(crops)) if (k.startsWith(si + "|")) delete crops[k];
+      drawAsset(cv, si); save();
+    };
+  });
+}
+function cellAt(cv, e) {
+  const b = cv.getBoundingClientRect();
+  const x = (e.clientX - b.left) * cv.width / b.width, y = (e.clientY - b.top) * cv.height / b.height;
+  return (cv._cells || []).find(c => x >= c.r.x && x < c.r.x + c.r.w && y >= c.r.y && y < c.r.y + c.r.h);
+}
+function bindCanvas(cv, si) {
+  let drag = null;
+  cv.addEventListener("pointerdown", e => {
+    const cell = cellAt(cv, e); if (!cell) return;
+    const img = pickSource(cell.app, cell.r); if (!img) return;
+    cv.setPointerCapture(e.pointerId); cv.classList.add("dragging");
+    drag = { cell, img, sx: e.clientX, sy: e.clientY, c0: { ...getCrop(si, cell.app) } };
+  });
+  cv.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const b = cv.getBoundingClientRect(), k = cv.width / b.width;
+    const p = placement(drag.img, drag.cell.r, drag.c0);
+    const slackX = drag.cell.r.w - p.w, slackY = drag.cell.r.h - p.h;
+    const c = { ...drag.c0 };
+    if (Math.abs(slackX) > 0.5) c.fx = clamp01(drag.c0.fx + (e.clientX - drag.sx) * k / slackX);
+    if (Math.abs(slackY) > 0.5) c.fy = clamp01(drag.c0.fy + (e.clientY - drag.sy) * k / slackY);
+    crops[`${si}|${drag.cell.app.key}`] = c;
+    drawAsset(cv, si);
+  });
+  const end = () => { if (drag) { drag = null; cv.classList.remove("dragging"); save(); } };
+  cv.addEventListener("pointerup", end);
+  cv.addEventListener("pointercancel", end);
+  cv.addEventListener("wheel", e => {
+    const cell = cellAt(cv, e); if (!cell) return;
+    e.preventDefault();
+    const c = { ...getCrop(si, cell.app) };
+    c.z = Math.max(1, Math.min(5, c.z * Math.exp(-e.deltaY * 0.0015)));
+    crops[`${si}|${cell.app.key}`] = c;
+    drawAsset(cv, si); saveSoon();
+  }, { passive: false });
+  cv.addEventListener("dblclick", e => {
+    const cell = cellAt(cv, e); if (!cell) return;
+    delete crops[`${si}|${cell.app.key}`];
+    drawAsset(cv, si); save();
+  });
+}
+const clamp01 = v => Math.max(0, Math.min(1, v));
+let saveT; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 300); }
+
+// ---------- export ----------
+function canvasBlob(cv, type) {
+  return new Promise((res, rej) => {
+    try {
+      cv.toBlob(b => b ? res(b) : rej(new Error("export failed")), type === "jpg" ? "image/jpeg" : "image/png", 0.92);
+    } catch (err) { rej(err); }
+  });
+}
+function exportErr(err) {
+  alert("Couldn't export: the browser blocked reading a cross-origin image (" + err.message + ").\n\n" +
+        "Set a CORS proxy in the left panel or upload the art yourself (↑H / ↑V), then try again.");
+}
+async function downloadCanvas(cv, name, type) {
+  try { saveBlob(await canvasBlob(cv, type), `${name}.${type}`); } catch (e) { exportErr(e); }
+}
+function saveBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+// minimal store-only zip writer
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), sz = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(8, 0, true);
+    lh.setUint32(14, crc, true); lh.setUint32(18, sz, true); lh.setUint32(22, sz, true); lh.setUint16(26, name.length, true);
+    parts.push(lh.buffer, name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, sz, true); ch.setUint32(24, sz, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    central.push(ch.buffer, name);
+    off += 30 + name.length + sz;
+  }
+  const cdSize = central.reduce((s, p) => s + p.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+async function downloadZip() {
+  const files = [];
+  try {
+    for (let si = 0; si < sizes.length; si++) {
+      if (!sizes[si].on) continue;
+      const cv = document.createElement("canvas");
+      drawAsset(cv, si);
+      const blob = await canvasBlob(cv, "png");
+      files.push({ name: `${sizes[si].name}_${sizes[si].w}x${sizes[si].h}.png`, data: new Uint8Array(await blob.arrayBuffer()) });
+    }
+  } catch (e) { return exportErr(e); }
+  if (files.length) saveBlob(makeZip(files), "bundle_assets.zip");
+}
+
+// ---------- wiring ----------
+$("loadBtn").onclick = () => {
+  const ids = parseIds($("appInput").value);
+  if (!ids.length) { alert("No app IDs found. Paste numbers or store.steampowered.com/app/… links."); return; }
+  loadApps(ids);
+};
+$("addBlankBtn").onclick = () => pickFile(async f => {
+  const a = { key: "custom" + (++keySeq) + "_" + Date.now(), id: null, name: f.name, h: null, v: null, status: "" };
+  apps.push(a); await setUserImage(a, f);
+});
+$("addSizeBtn").onclick = () => { sizes.push({ name: "custom_" + (sizes.length + 1), w: 920, h: 430, on: true }); renderSizes(); renderAll(); save(); };
+$("resetSizesBtn").onclick = () => { sizes = DEFAULT_SIZES.map(s => ({...s})); crops = {}; renderSizes(); renderAll(); save(); };
+$("resetCropsBtn").onclick = () => { crops = {}; renderAll(); save(); };
+$("zipBtn").onclick = downloadZip;
+SETTINGS_IDS.forEach(id => $(id).addEventListener("input", () => { if (id !== "proxy") renderAll(); saveSoon(); }));
+$("proxy").addEventListener("change", () => {
+  apps.forEach(a => { if (a.id && !(a.hUser && a.vUser)) fetchApp(a); });
+  fetchNames(apps.filter(a => a.id && a.name.startsWith("App ")));
+});
+
+restore();
+renderSizes();
+renderAppList();
+renderAll();
+</script>
+</body>
+</html>
