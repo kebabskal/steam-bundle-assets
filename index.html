@@ -70,6 +70,14 @@
   .asset .head .sp { flex: 1; }
   .asset canvas { display: block; max-width: 100%; height: auto; cursor: grab; background: repeating-conic-gradient(#2a2f38 0 25%, #20242b 0 50%) 0 0/16px 16px; }
   .asset canvas.dragging { cursor: grabbing; }
+  .cwrap { position: relative; display: inline-block; max-width: 100%; }
+  .zoombar { position: absolute; display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 999px;
+    background: #0d1117d9; border: 1px solid #ffffff22; backdrop-filter: blur(4px); font-size: 11px; color: #cfd6e0;
+    transform: translate(-50%, 0); opacity: 0; pointer-events: none; transition: opacity .12s; white-space: nowrap; }
+  .zoombar.on { opacity: 1; pointer-events: auto; }
+  .zoombar input[type=range] { width: 120px; accent-color: var(--accent); margin: 0; }
+  .zoombar output { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .zoombar button { background: none; border: 0; padding: 0 2px; color: #cfd6e0; font-size: 12px; }
   .empty { color: var(--muted); padding: 40px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
   .check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); }
   .check input { margin: 0; }
@@ -198,7 +206,7 @@
   <div class="toolbar">
     <button class="primary" id="zipBtn">Download all (.zip)</button>
     <button id="resetCropsBtn">Reset all crops</button>
-    <span class="hint">Drag a tile to reposition it · scroll / pinch to zoom · double-click to reset that tile.</span>
+    <span class="hint">Drag a tile to reposition it · hover for the zoom slider (or scroll) · double-click to reset.</span>
   </div>
   <div class="assets" id="assets"></div>
 </section>
@@ -666,7 +674,11 @@ function renderAll() {
     div.querySelector("b").textContent = S.name;
     const cv = document.createElement("canvas");
     cv.style.width = Math.min(S.w, 1100) + "px";
-    div.appendChild(cv);
+    const wrap = document.createElement("div");
+    wrap.className = "cwrap";
+    wrap.innerHTML = `<div class="zoombar"><span>🔍</span><input type="range" min="0" max="${Math.log(5)}" step="any" value="0"><output>100%</output><button title="Reset this tile">↺</button></div>`;
+    wrap.appendChild(cv);
+    div.appendChild(wrap);
     box.appendChild(div);
     drawAsset(cv, si);
     bindCanvas(cv, si);
@@ -685,6 +697,44 @@ function cellAt(cv, e) {
 }
 function bindCanvas(cv, si) {
   let drag = null;
+  // --- hover zoom slider ---
+  const wrap = cv.parentElement, bar = wrap.querySelector(".zoombar");
+  const range = bar.querySelector("input"), out = bar.querySelector("output");
+  let barCell = null, sliding = false;
+  const keyOf = c => `${si}|${c.app.key}`;
+  function syncBar() {
+    if (!barCell) return;
+    const z = getCrop(si, barCell.app).z;
+    range.value = Math.log(z); out.value = Math.round(z * 100) + "%";
+  }
+  function showBar(cell) {
+    if (!cell || !pickSource(cell.app, cell.r)) return hideBar();
+    if (barCell && barCell.app === cell.app && bar.classList.contains("on")) return;
+    barCell = cell;
+    const k = cv.getBoundingClientRect().width / cv.width;
+    bar.style.left = (cell.r.x + cell.r.w / 2) * k + "px";
+    bar.classList.add("on");
+    bar.style.top = Math.max(0, (cell.r.y + cell.r.h) * k - bar.offsetHeight - 8) + "px";
+    syncBar();
+  }
+  function hideBar() { if (!sliding) { bar.classList.remove("on"); barCell = null; } }
+  cv.addEventListener("pointermove", e => { if (!drag && !sliding) showBar(cellAt(cv, e)); });
+  wrap.addEventListener("pointerleave", hideBar);
+  range.addEventListener("pointerdown", () => { sliding = true; });
+  addEventListener("pointerup", () => { if (sliding) { sliding = false; save(); } });
+  range.addEventListener("input", () => {
+    if (!barCell) return;
+    const z = Math.exp(+range.value);
+    crops[keyOf(barCell)] = { ...getCrop(si, barCell.app), z };
+    out.value = Math.round(z * 100) + "%";
+    drawAsset(cv, si);
+    barCell = cv._cells.find(c => c.app === barCell.app) || barCell;
+    saveSoon();
+  });
+  bar.querySelector("button").onclick = () => {
+    if (!barCell) return;
+    delete crops[keyOf(barCell)]; drawAsset(cv, si); syncBar(); save();
+  };
   cv.addEventListener("pointerdown", e => {
     const cell = cellAt(cv, e); if (!cell) return;
     const img = pickSource(cell.app, cell.r); if (!img) return;
@@ -709,14 +759,14 @@ function bindCanvas(cv, si) {
     const cell = cellAt(cv, e); if (!cell) return;
     e.preventDefault();
     const c = { ...getCrop(si, cell.app) };
-    c.z = Math.max(1, Math.min(5, c.z * Math.exp(-e.deltaY * 0.0015)));
+    c.z = Math.max(1, Math.min(5, c.z * Math.exp(-e.deltaY * 0.0005)));
     crops[`${si}|${cell.app.key}`] = c;
-    drawAsset(cv, si); saveSoon();
+    drawAsset(cv, si); saveSoon(); syncBar();
   }, { passive: false });
   cv.addEventListener("dblclick", e => {
     const cell = cellAt(cv, e); if (!cell) return;
     delete crops[`${si}|${cell.app.key}`];
-    drawAsset(cv, si); save();
+    drawAsset(cv, si); syncBar(); save();
   });
 }
 const clamp01 = v => Math.max(0, Math.min(1, v));
