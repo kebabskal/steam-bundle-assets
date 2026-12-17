@@ -186,7 +186,7 @@
       <button class="small" id="addSizeBtn">+ Add size</button>
       <button class="small" id="resetSizesBtn">Reset to defaults</button>
     </div>
-    <p class="hint">Defaults are Steam's bundle assets: four standard capsules plus the 707×232 Bundle Header.</p>
+    <p class="hint">Defaults are Steam's bundle assets: four standard capsules plus the 1414×464 Bundle Header.</p>
   </details>
 
   <details class="sec" data-sec="steam">
@@ -221,7 +221,7 @@ const DEFAULT_SIZES = [
   { name: "small_capsule",    w: 462,  h: 174, on: true },
   { name: "main_capsule",     w: 1232, h: 706, on: true },
   { name: "vertical_capsule", w: 748,  h: 896, on: true },
-  { name: "bundle_header",    w: 707,  h: 232, on: true },
+  { name: "bundle_header",    w: 1414, h: 464, on: true },
 ];
 const CDN_BASES = [
   "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/",
@@ -259,6 +259,8 @@ function restore() {
   if (!data) return;
   if (data.settings) SETTINGS_IDS.forEach(id => { if (data.settings[id] != null) { if ($(id).type === "checkbox") $(id).checked = !!data.settings[id]; else $(id).value = data.settings[id]; } });
   if (Array.isArray(data.sizes) && data.sizes.length) sizes = data.sizes;
+  // Steam's uploader asks for the bundle header at 2x (1414x464); upgrade lists saved at 707x232
+  sizes.forEach(x => { if (x.name === "bundle_header" && x.w === 707 && x.h === 232) { x.w = 1414; x.h = 464; } });
   if (data.appInput) $("appInput").value = data.appInput;
   if (Array.isArray(data.order) && data.order.length) {
     loadApps(data.order);

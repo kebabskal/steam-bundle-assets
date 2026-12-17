@@ -16,7 +16,7 @@ The default output sizes are the ones [Steamworks lists for bundles](https://par
 | Small capsule | 462×174 | Search results and lists (logo must stay readable) |
 | Main capsule | 1232×706 | Front-page carousel |
 | Vertical capsule | 748×896 | Seasonal sale and sale pages |
-| Bundle header | 707×232 | Top of the bundle's own page (bundles only) |
+| Bundle header | 1414×464 | Top of the bundle's own page (bundles only). The docs still say 707×232, but the Steamworks uploader asks for 1414×464. |
 
 Bundle images are optional, but a bundle only shows up in Steam search once they are uploaded. You can edit the sizes or add your own in the sidebar.
 
